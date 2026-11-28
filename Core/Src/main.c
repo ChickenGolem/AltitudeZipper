@@ -99,20 +99,12 @@ int main(void)
   write_main_alt(13605, true);
   write_sub_alt(14000, true);
   write_main_temp(-25, true);
+  write_high_temp(110, true);
+  write_low_temp(-26, true);
   end_screen_update();
 
-  start_screen_update();
-  write_main_temp(-24, false);
-  end_screen_update();
 
-  for(int i = -100;i<1000;i++)
-  {
-    start_screen_update();
-	write_main_temp(i/10, false);
-    write_main_alt(i, false);
-    write_sub_alt(i, false);
-    end_screen_update();
-  }
+
 
 
   /* USER CODE END 2 */

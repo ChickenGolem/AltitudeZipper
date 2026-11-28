@@ -11,6 +11,7 @@ Created by Isaac Rounds
 #include "../../Images/Fonts/MainAltitude/MainAltitudeFont.h"
 #include "../../Images/Fonts/MaximumAltitude/MaximumAltitude.h"
 #include "../../Images/Fonts/MainTemp/MainTemp.h"
+#include "../../Images/Fonts/SubTemp/SubTemp.h"
 /* ---- Enums/Declares ---- */
 
 #define EPD_WIDTH   200
@@ -97,9 +98,38 @@ const uint8_t * const MainTemp_digits[10] = {
 	MainTemp_9maintempA
 };
 
+const uint8_t * const SubTemp_digits[10] = {
+	_0SubTemp,
+	_1SubTemp,
+	_2SubTemp,
+	_3SubTemp,
+	_4SubTemp,
+	_5SubTemp,
+	_6SubTemp,
+	_7SubTemp,
+	_8SubTemp,
+	_9SubTemp
+};
+
 /* ---- Global variables---- */
 
 static uint8_t EPD_FAST_CONSTANTS[5] = { EPD_SOFT_RESET, EPD_TSSET + 0x40, EPD_ACTIVE_TEMP, EPD_CDI, EPD_BORDER_SETTING };
+
+struct font_package_t SubTemp_font = {
+	.height_px = 9,
+	.width_px = 8,
+	.meter_symbol_height_px = 1,
+	.meter_symbol_width_px = 1,
+	.meter_bmp = MainTemp_negmaintempA,
+	.foot_symbol_height_px = 1,
+	.foot_symbol_width_px = 1,
+	.foot_bmp = MainTemp_negmaintempA,
+	.degree_symbol_height_px = 4,
+	.degree_symbol_width_px = 4,
+	.degree_bmp = SubTemp_degreeSymbol, 
+	.negative_bmp = SubTemp_negativeSymbol,
+	.font_link_list = SubTemp_digits
+};
 
 struct font_package_t MainTemp_font = {
 	.height_px = 25,
@@ -241,6 +271,61 @@ void write_main_temp(int16_t temperature, bool refresh_temp)
 	screen_state.temperature = temperature;
 }
 
+void write_high_temp(int16_t high_temp, bool refresh_high_temp)
+{
+	uint8_t high_x = 70; //x/y cords of 'high' top right
+	uint8_t high_y = 75;
+	uint8_t max_height = 25; //length of the string 'Low'
+	uint8_t high_width = 12; //width of the string 'High'
+	uint8_t space_between_col_and_max = 6;
+
+	struct write_data high_temp_write_data = {
+		.font_package = SubTemp_font,
+		.char_0_h_cord = 35, //x/y cords of the top right of the numbers
+		.char_0_w_cord = 70,
+		.unit_is_temp = true,
+		.value_to_write = high_temp,
+		.old_value = screen_state.max_temperature
+	};
+
+	if (refresh_high_temp)
+	{
+		update_frame_buff(&epd, frameBuf, BW_0x00Buffer, high_x, high_y, high_width, max_height);
+		update_frame_buff(&epd, frameBuf, High_SubTemp, high_x, high_y, high_width, max_height);
+		update_frame_buff(&epd, frameBuf, COLON_SubTemp, high_x, high_y - space_between_col_and_max, 7, 2); //writes colon
+	}
+
+	write_over_value(high_temp_write_data, refresh_high_temp, 3);
+	screen_state.max_temperature = high_temp;
+}
+
+void write_low_temp(int16_t low_temp, bool refresh_low_temp)
+{
+	uint8_t low_x = 84;
+	uint8_t low_y = 75;
+	uint8_t low_height = 19; //length of the string 'Low'
+	uint8_t low_width = 8; //width of the string 'Low'
+	uint8_t space_between_col_and_low = 6;
+
+	struct write_data low_temp_write_data = {
+		.font_package = SubTemp_font,
+		.char_0_h_cord = 35, // x/y cords of the top right of the numbers
+		.char_0_w_cord = 84,
+		.unit_is_temp = true,
+		.value_to_write = low_temp,
+		.old_value = screen_state.min_temperature
+	};
+
+	if (refresh_low_temp)
+	{
+		update_frame_buff(&epd, frameBuf, BW_0x00Buffer, low_x, low_y, low_width, low_height);
+		update_frame_buff(&epd, frameBuf, Low_SubTemp, low_x, low_y, low_width, low_height);
+		update_frame_buff(&epd, frameBuf, COLON_SubTemp, low_x, low_y - space_between_col_and_low, 7, 2);
+	}
+
+	write_over_value(low_temp_write_data, refresh_low_temp, 3);
+	screen_state.min_temperature = low_temp;
+}
 
 void start_screen_update()
 {
@@ -280,7 +365,7 @@ void write_sub_alt(int32_t sub_altitude, bool refresh_sub_alt)
 
 	struct write_data sub_alt_write_data = {
 			.font_package = SubAltitude_font,
-			.char_0_h_cord = max_y - (5 * SubAltitude_font.width_px+(space_between_col_and_max*2)), //Needs work
+			.char_0_h_cord = max_y - (5 * SubAltitude_font.width_px+(space_between_col_and_max*2)), 
 			.char_0_w_cord = max_x,
 			.unit_is_temp = false,
 			.value_to_write = sub_altitude,

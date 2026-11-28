@@ -32,6 +32,8 @@ void seal();
 void write_main_alt(int32_t altitude, bool refresh_alt);
 void write_sub_alt(int32_t sub_altitude, bool refresh_sub_alt);
 void write_main_temp(int16_t temperature, bool refresh_temp);
+void write_high_temp(int16_t high_temp, bool refresh_high_temp);
+void write_low_temp(int16_t low_temp, bool refresh_low_temp);
 void start_screen_update();
 void end_screen_update();
 
