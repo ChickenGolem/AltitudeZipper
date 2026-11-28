@@ -42,6 +42,7 @@
 
 /* Private variables ---------------------------------------------------------*/
 
+SPI_HandleTypeDef hspi1;
 
 /* USER CODE BEGIN PV */
 SPI_HandleTypeDef hspi1;
@@ -93,13 +94,27 @@ int main(void)
   /* USER CODE BEGIN 2 */
 
   initialize_screen(&hspi1);
-  write_main_alt(7228, true);
 
-  for(int i = 100; i < 105; i++)
+  start_screen_update();
+  write_main_alt(13605, true);
+  write_sub_alt(14000, true);
+  write_main_temp(-25, true);
+  end_screen_update();
+
+  start_screen_update();
+  write_main_temp(-24, false);
+  end_screen_update();
+
+  for(int i = -100;i<1000;i++)
   {
-	  write_main_alt(i, false);
+    start_screen_update();
+	write_main_temp(i/10, false);
+    write_main_alt(i, false);
+    write_sub_alt(i, false);
+    end_screen_update();
   }
-  seal();
+
+
   /* USER CODE END 2 */
 
   /* Infinite loop */

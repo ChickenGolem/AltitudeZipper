@@ -51,6 +51,19 @@ typedef struct ePaperDisplay {
 /*------------------------------------------------------------------------------
 	DECLARATIONS
 ------------------------------------------------------------------------------*/
+#define EPD_SOFT_RESET_INDEX		0
+#define EPD_TSSET_INDEX				1
+#define EPD_ACTIVE_TEMP_INDEX		2
+#define EPD_CDI_INDEX				3
+#define EPD_BORDER_SETTING_INDEX	4
+
+#define EPD_SOFT_RESET				0x0E // Const
+#define EPD_TSSET 					25 // Temperature of 25°C
+#define EPD_ACTIVE_TEMP				0x02 // Const
+#define EPD_CDI						0x07 // Const, only for 1.54", 2.13", 2.66", 3.7" and 4.37"
+#define EPD_BORDER_SETTING			0x27 // Const, only for 1.54", 2.13", 2.66", 3.7" and 4.37"
+
+
 
 /**
  * @brief Initializes EPD COG (Chip-On-Glass) with Global Update mode.
@@ -97,5 +110,9 @@ extern void fastUpdateDisplay(ePaperDisplay_t *, uint8_t *, uint8_t *);
 extern void powerOffCOG(ePaperDisplay_t *);
 
 void fastUpdateDisplay_blit(ePaperDisplay_t *epd, uint8_t *buff, const uint8_t *digitBmp, uint8_t x, uint8_t y, uint8_t bmp_width, uint8_t bmp_height);
+
+void transmitData(ePaperDisplay_t *epd, uint8_t cmd, uint8_t *data, uint16_t dataSize);
+void updateCOG(ePaperDisplay_t *epd);
+void update_frame_buff(ePaperDisplay_t *epd, uint8_t *frameBuf, const uint8_t *digitBmp, uint8_t x, uint8_t y, uint8_t bmp_width, uint8_t bmp_height);
 
 #endif /* INC_EPD_DRIVER_H_ */

@@ -19,18 +19,6 @@
 	CONSTANTS
 ------------------------------------------------------------------------------*/
 
-#define EPD_SOFT_RESET_INDEX		0
-#define EPD_TSSET_INDEX				1
-#define EPD_ACTIVE_TEMP_INDEX		2
-#define EPD_CDI_INDEX				3
-#define EPD_BORDER_SETTING_INDEX	4
-
-#define EPD_SOFT_RESET				0x0E // Const
-#define EPD_TSSET 					25 // Temperature of 25°C
-#define EPD_ACTIVE_TEMP				0x02 // Const
-#define EPD_CDI						0x07 // Const, only for 1.54", 2.13", 2.66", 3.7" and 4.37"
-#define EPD_BORDER_SETTING			0x27 // Const, only for 1.54", 2.13", 2.66", 3.7" and 4.37"
-
 static uint8_t EPD_CONSTANTS[3] = { EPD_SOFT_RESET, EPD_TSSET, EPD_ACTIVE_TEMP };
 static uint8_t EPD_FAST_CONSTANTS[5] = { EPD_SOFT_RESET, EPD_TSSET + 0x40, EPD_ACTIVE_TEMP, EPD_CDI, EPD_BORDER_SETTING };
 
@@ -40,9 +28,6 @@ static uint8_t EPD_FAST_CONSTANTS[5] = { EPD_SOFT_RESET, EPD_TSSET + 0x40, EPD_A
 ------------------------------------------------------------------------------*/
 
 static void powerOnCOG(ePaperDisplay_t*);
-void update_frame_buff(ePaperDisplay_t *epd, uint8_t *Framebuf, const uint8_t *digitBmp, uint8_t x, uint8_t y, uint8_t bmp_width, uint8_t bmp_height);
-static void transmitData(ePaperDisplay_t *epd, uint8_t cmd, uint8_t *data, uint16_t dataSize);
-static void updateCOG(ePaperDisplay_t*);
 
 
 /*------------------------------------------------------------------------------
@@ -111,6 +96,7 @@ void globalUpdateDisplay(ePaperDisplay_t *epd, uint8_t *dispBuffer1, uint8_t *di
 
 	updateCOG(epd);
 }
+
 
 void fastUpdateDisplay(ePaperDisplay_t *epd, uint8_t *dispBuffer1, uint8_t *dispBuffer2)
 {
@@ -227,7 +213,7 @@ void transmitData(ePaperDisplay_t *epd, uint8_t cmd, uint8_t *data, uint16_t dat
  *
  * @param epd Pointer to EPD structure
  */
-static void updateCOG(ePaperDisplay_t *epd)
+void updateCOG(ePaperDisplay_t *epd)
 {
 	while(HAL_GPIO_ReadPin(epd->panelBusy.port, epd->panelBusy.pin) != GPIO_PIN_SET);
 

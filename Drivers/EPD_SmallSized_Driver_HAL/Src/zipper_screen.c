@@ -99,6 +99,8 @@ const uint8_t * const MainTemp_digits[10] = {
 
 /* ---- Global variables---- */
 
+static uint8_t EPD_FAST_CONSTANTS[5] = { EPD_SOFT_RESET, EPD_TSSET + 0x40, EPD_ACTIVE_TEMP, EPD_CDI, EPD_BORDER_SETTING };
+
 struct font_package_t MainTemp_font = {
 	.height_px = 25,
 	.width_px = 25,
@@ -160,7 +162,6 @@ uint8_t frameBuf[EPD_BUF_SIZE] = {0};
 ePaperDisplay_t epd;
 
 /* ---- Private Function Declares ---- */
-void update_frame_buff(const uint8_t *digitBmp, uint8_t x, uint8_t y, uint8_t bmp_width, uint8_t bmp_height);
 void write_over_value(struct write_data data, bool refresh, uint8_t max_num_digits);
 /* ---- Public Function Definitions ---- */
 
@@ -240,6 +241,34 @@ void write_main_temp(int16_t temperature, bool refresh_temp)
 	screen_state.temperature = temperature;
 }
 
+
+void start_screen_update()
+{
+	initializeFastUpdateCOG(&epd);
+
+	if(epd.epdType == EPD_DISPLAY_097 ||epd.epdType == EPD_DISPLAY_154 || epd.epdType == EPD_DISPLAY_213 || epd.epdType == EPD_DISPLAY_266 || epd.epdType == EPD_DISPLAY_370 || epd.epdType == EPD_DISPLAY_437)
+	{
+		// Only for 1.54", 2.13", 2.66", 3.7" and 4.37" EPDs
+		transmitData(&epd, 0x50, EPD_FAST_CONSTANTS + EPD_BORDER_SETTING_INDEX, 1); // Border setting
+	}
+
+	transmitData(&epd, 0x10, frameBuf, EPD_BUF_SIZE);
+}
+
+void end_screen_update()
+{
+	transmitData(&epd, 0x13, frameBuf, EPD_BUF_SIZE);
+
+	if(epd.epdType == EPD_DISPLAY_097 ||epd.epdType == EPD_DISPLAY_154 || epd.epdType == EPD_DISPLAY_213 || epd.epdType == EPD_DISPLAY_266 || epd.epdType == EPD_DISPLAY_370 || epd.epdType == EPD_DISPLAY_437)
+	{
+		// Only for 1.54", 2.13", 2.66", 3.7" and 4.37" EPDs
+		transmitData(&epd, 0x50, EPD_FAST_CONSTANTS + EPD_CDI_INDEX, 1); // CDI
+	}
+
+	updateCOG(&epd);
+	powerOffCOG(&epd);
+}
+
 void write_sub_alt(int32_t sub_altitude, bool refresh_sub_alt)
 {
 	
@@ -261,11 +290,9 @@ void write_sub_alt(int32_t sub_altitude, bool refresh_sub_alt)
 	//writes 'Max :' to screen
 	if (refresh_sub_alt)
 	{
-		initializeFastUpdateCOG(&epd);
-		fastUpdateDisplay_blit(&epd, frameBuf, BW_0x00Buffer, max_x, max_y, sub_alt_write_data.font_package.width_px, max_height);
-		fastUpdateDisplay_blit(&epd, frameBuf, Max_subA, max_x, max_y, sub_alt_write_data.font_package.width_px, max_height);
-		fastUpdateDisplay_blit(&epd, frameBuf, COLON_SubA, max_x+4, max_y - space_between_col_and_max, 10, 2);
-		powerOffCOG(&epd);
+		update_frame_buff(&epd, frameBuf, BW_0x00Buffer, max_x, max_y, sub_alt_write_data.font_package.width_px, max_height);
+		update_frame_buff(&epd, frameBuf, Max_subA, max_x, max_y, sub_alt_write_data.font_package.width_px, max_height);
+		update_frame_buff(&epd, frameBuf, COLON_SubA, max_x+4, max_y - space_between_col_and_max, 10, 2);
 	}
 
 	write_over_value(sub_alt_write_data, refresh_sub_alt, 5);
@@ -279,25 +306,23 @@ void write_over_value(struct write_data data, bool refresh, uint8_t max_num_digi
 		refresh = true;
 	}
 
-	initializeFastUpdateCOG(&epd);
-
 	if (refresh)
 	{
 		// Clear full area
-		fastUpdateDisplay_blit(&epd, frameBuf, BW_0x00Buffer, data.char_0_w_cord, data.char_0_h_cord, data.font_package.width_px, data.font_package.height_px * max_num_digits);
+		update_frame_buff(&epd, frameBuf, BW_0x00Buffer, data.char_0_w_cord, data.char_0_h_cord, data.font_package.width_px, data.font_package.height_px * max_num_digits);
 		if (data.unit_is_temp)
 		{
-			fastUpdateDisplay_blit(&epd, frameBuf, data.font_package.degree_bmp, data.char_0_w_cord - 5, data.char_0_h_cord - (data.font_package.degree_symbol_height_px), data.font_package.degree_symbol_width_px, data.font_package.degree_symbol_height_px);
+			update_frame_buff(&epd, frameBuf, data.font_package.degree_bmp, data.char_0_w_cord - 5, data.char_0_h_cord - (data.font_package.degree_symbol_height_px), data.font_package.degree_symbol_width_px, data.font_package.degree_symbol_height_px);
 		}
 		else
 		{
 			if (screen_state.is_imperial) //(data.font_package.foot_symbol_width_px/2)
 			{
-				fastUpdateDisplay_blit(&epd, frameBuf, data.font_package.foot_bmp, data.char_0_w_cord - 5, data.char_0_h_cord - (data.font_package.foot_symbol_height_px/2), data.font_package.foot_symbol_width_px, data.font_package.foot_symbol_height_px);
+				update_frame_buff(&epd, frameBuf, data.font_package.foot_bmp, data.char_0_w_cord - 5, data.char_0_h_cord - (data.font_package.foot_symbol_height_px/2), data.font_package.foot_symbol_width_px, data.font_package.foot_symbol_height_px);
 			}
 			else
 			{
-				fastUpdateDisplay_blit(&epd, frameBuf, data.font_package.meter_bmp, data.char_0_w_cord + data.font_package.width_px - data.font_package.meter_symbol_width_px, data.char_0_h_cord - (data.font_package.meter_symbol_height_px), data.font_package.meter_symbol_width_px, data.font_package.meter_symbol_height_px);
+				update_frame_buff(&epd, frameBuf, data.font_package.meter_bmp, data.char_0_w_cord + data.font_package.width_px - data.font_package.meter_symbol_width_px, data.char_0_h_cord - (data.font_package.meter_symbol_height_px), data.font_package.meter_symbol_width_px, data.font_package.meter_symbol_height_px);
 			}
 		}
 	}
@@ -352,16 +377,16 @@ void write_over_value(struct write_data data, bool refresh, uint8_t max_num_digi
 			// Erase old symbol if switching between digit (x=10) and minus (x=5), or clearing to blank
 			if (!refresh && old_type != SLOT_BLANK && !(old_type == SLOT_DIGIT && new_type == SLOT_DIGIT))
 			{
-				fastUpdateDisplay_blit(&epd, frameBuf, BW_0x00Buffer, data.char_0_w_cord, y, data.font_package.width_px, data.font_package.height_px);
+				update_frame_buff(&epd, frameBuf, BW_0x00Buffer, data.char_0_w_cord, y, data.font_package.width_px, data.font_package.height_px);
 			}
 
 			if (new_type == SLOT_DIGIT)
 			{
-				fastUpdateDisplay_blit(&epd, frameBuf, data.font_package.font_link_list[new_digit], data.char_0_w_cord, y, data.font_package.width_px, data.font_package.height_px);
+				update_frame_buff(&epd, frameBuf, data.font_package.font_link_list[new_digit], data.char_0_w_cord, y, data.font_package.width_px, data.font_package.height_px);
 			}
 			else if (new_type == SLOT_MINUS)
 			{
-				fastUpdateDisplay_blit(&epd, frameBuf, data.font_package.negative_bmp, data.char_0_w_cord, y, data.font_package.width_px, data.font_package.height_px);
+				update_frame_buff(&epd, frameBuf, data.font_package.negative_bmp, data.char_0_w_cord, y, data.font_package.width_px, data.font_package.height_px);
 			}
 		}
 
@@ -375,8 +400,6 @@ void write_over_value(struct write_data data, bool refresh, uint8_t max_num_digi
 		old_val /= 10;
 		position++;
 	}
-
-	powerOffCOG(&epd);
 }
 
 
