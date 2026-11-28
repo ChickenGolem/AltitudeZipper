@@ -197,36 +197,53 @@ void write_over_value(struct write_data data, bool refresh, uint8_t max_num_digi
 
 void initialize_screen(SPI_HandleTypeDef *spi_handle)
 {
-	  epd.spi = spi_handle;
+	epd.spi = spi_handle;
 
-	  // CubeMX pin and port constants
-	  epd.panelBusy.pin = EPD_BUSY_Pin;
-	  epd.panelBusy.port = EPD_BUSY_GPIO_Port;
-	  epd.panelCS.pin = EPD_CS_Pin;
-	  epd.panelCS.port = EPD_CS_GPIO_Port;
-	  epd.panelDC.pin = EPD_DC_Pin;
-	  epd.panelDC.port = EPD_DC_GPIO_Port;
-	  epd.panelReset.pin = EPD_RST_Pin;
-	  epd.panelReset.port = EPD_RST_GPIO_Port;
+	// CubeMX pin and port constants
+	epd.panelBusy.pin = EPD_BUSY_Pin;
+	epd.panelBusy.port = EPD_BUSY_GPIO_Port;
+	epd.panelCS.pin = EPD_CS_Pin;
+	epd.panelCS.port = EPD_CS_GPIO_Port;
+	epd.panelDC.pin = EPD_DC_Pin;
+	epd.panelDC.port = EPD_DC_GPIO_Port;
+	epd.panelReset.pin = EPD_RST_Pin;
+	epd.panelReset.port = EPD_RST_GPIO_Port;
 
-	  // EPD type and PSR constants for each screen
-	  epd.epdType = EPD_DISPLAY_097;
-	  epd.displaySizeH = EPD_DISPLAY_097_SIZE_H;
-	  epd.displaySizeV = EPD_DISPLAY_097_SIZE_V;
+	// EPD type and PSR constants for each screen
+	epd.epdType = EPD_DISPLAY_097;
+	epd.displaySizeH = EPD_DISPLAY_097_SIZE_H;
+	epd.displaySizeV = EPD_DISPLAY_097_SIZE_V;
 
-	  epd.epdPSR[0] = EPD_DISPLAY_097_PSR0;
-	  epd.epdPSR[1] = EPD_DISPLAY_097_PSR1;
+	epd.epdPSR[0] = EPD_DISPLAY_097_PSR0;
+	epd.epdPSR[1] = EPD_DISPLAY_097_PSR1;
 
 
-	  initializeGlobalUpdateCOG(&epd);
-	  globalUpdateDisplay(&epd, BW_0x00Buffer, BW_0x00Buffer);
-	  powerOffCOG(&epd);
+	initializeGlobalUpdateCOG(&epd);
+	globalUpdateDisplay(&epd, BW_0x00Buffer, BW_0x00Buffer);
+	powerOffCOG(&epd);
+
+	start_screen_update();
+	write_high_temp(0, true);
+	write_low_temp(0, true);
+	write_sub_alt(0, true);
+	write_main_alt(0, true);
+	write_main_temp(0, true);
+	end_screen_update();
 }
 
 void global_update(){ //this should be changed to 'redraw' the screen from the wiped screen
 	initializeGlobalUpdateCOG(&epd);
 	globalUpdateDisplay(&epd, frameBuf, frameBuf);
 	powerOffCOG(&epd);
+}
+
+void reset_max_min()
+{
+	start_screen_update();
+	write_high_temp(screen_state.temperature, true);
+	write_low_temp(screen_state.temperature, true);
+	write_sub_alt(screen_state.altitude, true);
+	end_screen_update();
 }
 
 void seal()
@@ -250,7 +267,14 @@ void write_main_alt(int32_t altitude, bool refresh_alt)
 		.old_value = screen_state.altitude
 	};
 	write_over_value(main_alt_write_data, refresh_alt, 5);
+
+	if (altitude > screen_state.max_altitude)
+	{
+		write_sub_alt(altitude, refresh_alt);
+	}
+
 	screen_state.altitude = altitude;
+
 }
 
 void write_main_temp(int16_t temperature, bool refresh_temp)
@@ -268,6 +292,16 @@ void write_main_temp(int16_t temperature, bool refresh_temp)
 	};
 
 	write_over_value(main_temp_write_data, refresh_temp, 3);
+
+	if (temperature < screen_state.min_temperature)
+	{
+		write_low_temp(temperature, refresh_temp);
+	}
+	if (temperature > screen_state.max_temperature)
+	{
+		write_high_temp(temperature, refresh_temp);
+	}
+
 	screen_state.temperature = temperature;
 }
 
@@ -376,7 +410,9 @@ void write_sub_alt(int32_t sub_altitude, bool refresh_sub_alt)
 	if (refresh_sub_alt)
 	{
 		update_frame_buff(&epd, frameBuf, BW_0x00Buffer, max_x, max_y, sub_alt_write_data.font_package.width_px, max_height);
-		update_frame_buff(&epd, frameBuf, Max_subA, max_x, max_y, sub_alt_write_data.font_package.width_px, max_height);
+		//update_frame_buff(&epd, frameBuf, Max_subA, max_x, max_y, sub_alt_write_data.font_package.width_px, max_height);
+		update_frame_buff(&epd, frameBuf, MountainSymbol, max_x, max_y, 14, 21);
+		update_frame_buff(&epd, frameBuf, CrownSymbol, max_x+1, max_y+23, 12, 16);
 		update_frame_buff(&epd, frameBuf, COLON_SubA, max_x+4, max_y - space_between_col_and_max, 10, 2);
 	}
 

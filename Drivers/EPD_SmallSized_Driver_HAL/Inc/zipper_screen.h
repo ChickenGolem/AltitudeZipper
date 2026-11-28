@@ -36,4 +36,5 @@ void write_high_temp(int16_t high_temp, bool refresh_high_temp);
 void write_low_temp(int16_t low_temp, bool refresh_low_temp);
 void start_screen_update();
 void end_screen_update();
+void reset_max_min();
 

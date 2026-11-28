@@ -16,3 +16,5 @@
 #define SubAltitude_meterSymbol     (const uint8_t *) & MetersubA
 #define SubAltitude_negativeSymbol     (const uint8_t *) & negsubA
 #define SubAltitude_degreeSymbol     (const uint8_t *) & negsubA
+#define MountainSymbol (const uint8_t *) & mountain_symbol
+#define CrownSymbol (const uint8_t *) & crown
