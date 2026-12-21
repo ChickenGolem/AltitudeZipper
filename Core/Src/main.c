@@ -23,6 +23,7 @@
 /* USER CODE BEGIN Includes */
 #include "zipper_screen.h"
 #include <stdbool.h>
+#include <time.h>
 
 /* USER CODE END Includes */
 
@@ -96,12 +97,10 @@ int main(void)
   initialize_screen(&hspi1);
 
   start_screen_update();
-  write_main_alt(13605, true);
-  write_sub_alt(14000, true);
-  write_main_temp(-25, true);
-  write_high_temp(110, true);
-  write_low_temp(-26, true);
+  write_main_alt(13605, false);
+  write_main_temp(-25, false);
   end_screen_update();
+
 
 
 
@@ -111,12 +110,44 @@ int main(void)
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
+  srand(time(NULL));
+  bool debounce = false;
   while (1)
   {
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
+
+
+
+    /*
+    // example / demo code for screen
+    int random_alt = (rand() % 20000) - 999;
+    int random_temp = (rand() % 200) - 99;
+
+    start_screen_update();
+    
+    write_main_alt(random_alt, false);
+    write_main_temp(random_temp,false);
+    end_screen_update();
+    
+    uint32_t tickstart = HAL_GetTick();
+    while ((HAL_GetTick() - tickstart) < 10000)
+    {
+    	if(HAL_GPIO_ReadPin(button_GPIO_Port, button_Pin) == GPIO_PIN_SET)
+    	{
+    		debounce = false;
+    	}
+    	if(HAL_GPIO_ReadPin(button_GPIO_Port, button_Pin) == GPIO_PIN_RESET && debounce == false)
+    	{
+    		reset_max_min();
+    		debounce = true;
+    	}
+    	HAL_Delay(5);
+    	}
+      */
   }
+
   /* USER CODE END 3 */
 }
 
@@ -212,6 +243,7 @@ static void MX_GPIO_Init(void)
   /* USER CODE END MX_GPIO_Init_1 */
 
   /* GPIO Ports Clock Enable */
+  __HAL_RCC_GPIOC_CLK_ENABLE();
   __HAL_RCC_GPIOA_CLK_ENABLE();
   __HAL_RCC_GPIOB_CLK_ENABLE();
 
@@ -220,6 +252,15 @@ static void MX_GPIO_Init(void)
 
   /*Configure GPIO pin Output Level */
   HAL_GPIO_WritePin(GPIOB, EPD_RST_Pin|EPD_DC_Pin|EPD_CS_Pin, GPIO_PIN_RESET);
+
+  /*Configure GPIO pin Output Level */
+  HAL_GPIO_WritePin(BMP_nCS_GPIO_Port, BMP_nCS_Pin, GPIO_PIN_RESET);
+
+  /*Configure GPIO pin : button_Pin */
+  GPIO_InitStruct.Pin = button_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  HAL_GPIO_Init(button_GPIO_Port, &GPIO_InitStruct);
 
   /*Configure GPIO pin : V_ctrl_Pin */
   GPIO_InitStruct.Pin = V_ctrl_Pin;
@@ -240,6 +281,13 @@ static void MX_GPIO_Init(void)
   GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   HAL_GPIO_Init(EPD_BUSY_GPIO_Port, &GPIO_InitStruct);
+
+  /*Configure GPIO pin : BMP_nCS_Pin */
+  GPIO_InitStruct.Pin = BMP_nCS_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+  HAL_GPIO_Init(BMP_nCS_GPIO_Port, &GPIO_InitStruct);
 
   /*Configure GPIO pin : EPD_CS_Pin */
   GPIO_InitStruct.Pin = EPD_CS_Pin;
