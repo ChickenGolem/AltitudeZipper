@@ -22,6 +22,7 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "zipper_screen.h"
+#include "bmp585.h"
 #include <stdbool.h>
 #include <time.h>
 
@@ -79,7 +80,7 @@ int main(void)
   HAL_Init();
 
   /* USER CODE BEGIN Init */
-  HAL_GPIO_WritePin(V_ctrl_GPIO_Port, V_ctrl_Pin, GPIO_PIN_SET);
+  HAL_GPIO_WritePin(GPIOA, V_ctrl_Pin|BMP_nCS_Pin, GPIO_PIN_SET);
   /* USER CODE END Init */
 
   /* Configure the system clock */
@@ -94,8 +95,12 @@ int main(void)
   MX_SPI1_Init();
   /* USER CODE BEGIN 2 */
 
-  initialize_screen(&hspi1);
+  uint8_t tx[2] = { 0x80 | 0x01, 0x00 }; /* SPI read bit (0x80) + CHIP_ID (0x01), dummy byte */
+  uint8_t rx[2] = { 0 };
 
+  bool bmp_initialized = bmp585_init(&hspi1, BMP_nCS_GPIO_Port, BMP_nCS_Pin);
+
+  initialize_screen(&hspi1);
   start_screen_update();
   write_main_alt(13605, false);
   write_main_temp(-25, false);
@@ -120,7 +125,7 @@ int main(void)
 
 
 
-    /*
+    
     // example / demo code for screen
     int random_alt = (rand() % 20000) - 999;
     int random_temp = (rand() % 200) - 99;
@@ -145,7 +150,7 @@ int main(void)
     	}
     	HAL_Delay(5);
     	}
-      */
+      
   }
 
   /* USER CODE END 3 */
@@ -208,7 +213,7 @@ static void MX_SPI1_Init(void)
   /* SPI1 parameter configuration*/
   hspi1.Instance = SPI1;
   hspi1.Init.Mode = SPI_MODE_MASTER;
-  hspi1.Init.Direction = SPI_DIRECTION_1LINE;
+  hspi1.Init.Direction = SPI_DIRECTION_2LINES;
   hspi1.Init.DataSize = SPI_DATASIZE_8BIT;
   hspi1.Init.CLKPolarity = SPI_POLARITY_LOW;
   hspi1.Init.CLKPhase = SPI_PHASE_1EDGE;
@@ -248,13 +253,10 @@ static void MX_GPIO_Init(void)
   __HAL_RCC_GPIOB_CLK_ENABLE();
 
   /*Configure GPIO pin Output Level */
-  HAL_GPIO_WritePin(V_ctrl_GPIO_Port, V_ctrl_Pin, GPIO_PIN_SET);
+  HAL_GPIO_WritePin(GPIOA, V_ctrl_Pin|BMP_nCS_Pin, GPIO_PIN_SET);
 
   /*Configure GPIO pin Output Level */
   HAL_GPIO_WritePin(GPIOB, EPD_RST_Pin|EPD_DC_Pin|EPD_CS_Pin, GPIO_PIN_RESET);
-
-  /*Configure GPIO pin Output Level */
-  HAL_GPIO_WritePin(BMP_nCS_GPIO_Port, BMP_nCS_Pin, GPIO_PIN_RESET);
 
   /*Configure GPIO pin : button_Pin */
   GPIO_InitStruct.Pin = button_Pin;
