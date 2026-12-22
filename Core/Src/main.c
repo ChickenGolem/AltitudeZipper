@@ -95,10 +95,17 @@ int main(void)
   MX_SPI1_Init();
   /* USER CODE BEGIN 2 */
 
-  uint8_t tx[2] = { 0x80 | 0x01, 0x00 }; /* SPI read bit (0x80) + CHIP_ID (0x01), dummy byte */
-  uint8_t rx[2] = { 0 };
+  float temp_c, press_pa;
+  
+  if (bmp585_spi_init(&hspi1, BMP_nCS_GPIO_Port, BMP_nCS_Pin) == true)
+  {
+    
+    bmp585_read_forced(&temp_c, &press_pa, 1000U);
+  }
 
-  bool bmp_initialized = bmp585_init(&hspi1, BMP_nCS_GPIO_Port, BMP_nCS_Pin);
+  float my_temp = temp_c;
+  float my_press = press_pa;
+
 
   initialize_screen(&hspi1);
   start_screen_update();
