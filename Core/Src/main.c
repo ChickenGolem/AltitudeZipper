@@ -25,6 +25,7 @@
 #include "bmp585.h"
 #include <stdbool.h>
 #include <time.h>
+#include <math.h>
 
 /* USER CODE END Includes */
 
@@ -34,7 +35,7 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
-
+#define AIR_PRESS_AT_SEA_LEVEL 102540 
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -103,15 +104,7 @@ int main(void)
     bmp585_read_forced(&temp_c, &press_pa, 1000U);
   }
 
-  float my_temp = temp_c;
-  float my_press = press_pa;
-
-
   initialize_screen(&hspi1);
-  start_screen_update();
-  write_main_alt(13605, false);
-  write_main_temp(-25, false);
-  end_screen_update();
 
 
 
@@ -122,7 +115,6 @@ int main(void)
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
-  srand(time(NULL));
   bool debounce = false;
   while (1)
   {
@@ -133,14 +125,17 @@ int main(void)
 
 
     
-    // example / demo code for screen
-    int random_alt = (rand() % 20000) - 999;
-    int random_temp = (rand() % 200) - 99;
-
+    bmp585_read_forced(&temp_c, &press_pa, 1000U);
+    /* Hypsometric formula (temperature-compensated): h = (T + 273.15) / L * ((P0 / P)^(R*L/g) - 1) */
+    const float L = 0.0065f;          /* ISA temperature lapse rate [K/m] */
+    const float exp_factor = 0.190263f; /* (R * L) / g for dry air */
+    float altitude_m = ((temp_c + 273.15f) / L) * (powf(AIR_PRESS_AT_SEA_LEVEL / press_pa, exp_factor) - 1.0f);
+    float altitude_f = altitude_m * 3.281;
+    float temp_f = (temp_c * ((9.0/5.0))) + 32;
     start_screen_update();
     
-    write_main_alt(random_alt, false);
-    write_main_temp(random_temp,false);
+    write_main_alt(altitude_f, false);
+    write_main_temp(temp_f,false);
     end_screen_update();
     
     uint32_t tickstart = HAL_GetTick();

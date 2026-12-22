@@ -186,7 +186,7 @@ struct screen_state_t screen_state = {
 	.max_temperature = 0,
 	.min_temperature = 0,
 	.writes_since_global_refresh = 0,
-	.is_imperial = false
+	.is_imperial = true
 };
 uint8_t frameBuf[EPD_BUF_SIZE] = {0};
 ePaperDisplay_t epd;

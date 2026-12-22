@@ -37,6 +37,8 @@ Created by Isaac Rounds
 #define BMP585_PWR_MODE_MASK     0x03U
 #define BMP585_PWR_MODE_FORCED   0x02U
 #define BMP585_INT_DRDY_DATA_REG 0x01U
+#define BMP585_REG_INT_CONFIG 0x15U
+#define BMP585_INT_DRDY_DATA_EN 0x01U
  
 typedef struct 
 {
@@ -106,7 +108,7 @@ bool bmp585_spi_init(SPI_HandleTypeDef *hspi, GPIO_TypeDef* cs_port, uint16_t cs
     }
 
     // enable data read ready (drdy)
-    if (_bmp585_write_reg(0x15, 0x01) != HAL_OK) {
+    if (_bmp585_write_reg(BMP585_REG_INT_CONFIG, BMP585_INT_DRDY_DATA_EN) != HAL_OK) {
     	return false;
     }
 
@@ -169,13 +171,16 @@ bool bmp585_read_forced(float *temp_c, float *press_pa, uint32_t timeout_ms)
     uint32_t raw_t = ((uint32_t)buf[2] << 16) | ((uint32_t)buf[1] << 8) | (uint32_t)buf[0];
     uint32_t raw_p = ((uint32_t)buf[5] << 16) | ((uint32_t)buf[4] << 8) | (uint32_t)buf[3];
 
-    uint32_t t_unextended = ((uint32_t)buf[2] << 16) | ((uint32_t)buf[1] << 8);
-
     int32_t signed_t = bmp585_sign_extend_24(raw_t);
     int32_t signed_p = bmp585_sign_extend_24(raw_p);
 
     *temp_c = (float)signed_t / 65536.0f; /* 2^16 fractional bits [°C] */
     *press_pa = (float)signed_p / 64.0f;   /* 2^6  fractional bits [Pa] */
+
+    // set output data rate, should allow return to deep standby
+    if (_bmp585_write_reg(BMP585_REG_ODR_CONFIG, BMP585_ODR_1HZ_NORMAL) != HAL_OK) {
+        return false;
+    }
 
     return true;
 }
