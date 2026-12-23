@@ -35,7 +35,7 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
-#define AIR_PRESS_AT_SEA_LEVEL 102540 
+#define AIR_PRESS_AT_SEA_LEVEL 102400
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -56,6 +56,8 @@ void SystemClock_Config(void);
 static void MX_GPIO_Init(void);
 static void MX_SPI1_Init(void);
 /* USER CODE BEGIN PFP */
+
+bool bmp_data_ready_flag = false;
 
 /* USER CODE END PFP */
 
@@ -97,14 +99,28 @@ int main(void)
   /* USER CODE BEGIN 2 */
 
   float temp_c, press_pa;
-  
   if (bmp585_spi_init(&hspi1, BMP_nCS_GPIO_Port, BMP_nCS_Pin) == true)
   {
-    
-    bmp585_read_forced(&temp_c, &press_pa, 1000U);
-  }
+    bmp585_request_read_forced();
 
-  initialize_screen(&hspi1);
+    HAL_SuspendTick();
+    if (bmp_data_ready_flag == false)
+    {
+		HAL_PWR_EnterSLEEPMode(0U, PWR_SLEEPENTRY_WFI); //PWR_MAINREGULATOR_ON = 0
+    }
+    bmp_data_ready_flag = false;
+    HAL_ResumeTick();
+
+    bmp585_read_forced(&temp_c, &press_pa);
+
+  }
+  const float L = 0.0065f;          /* ISA temperature lapse rate [K/m] */
+    const float exp_factor = 0.190263f; /* (R * L) / g for dry air */
+    float altitude_m = ((temp_c + 273.15f) / L) * (powf(AIR_PRESS_AT_SEA_LEVEL / press_pa, exp_factor) - 1.0f);
+    int32_t altitude_f = altitude_m * 3.281;
+    int16_t temp_f = (temp_c * ((9.0/5.0))) + 32;
+
+  initialize_screen(&hspi1, temp_f, altitude_f);
 
 
 
@@ -115,7 +131,6 @@ int main(void)
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
-  bool debounce = false;
   while (1)
   {
     /* USER CODE END WHILE */
@@ -125,10 +140,20 @@ int main(void)
 
 
     
-    bmp585_read_forced(&temp_c, &press_pa, 1000U);
-    /* Hypsometric formula (temperature-compensated): h = (T + 273.15) / L * ((P0 / P)^(R*L/g) - 1) */
-    const float L = 0.0065f;          /* ISA temperature lapse rate [K/m] */
-    const float exp_factor = 0.190263f; /* (R * L) / g for dry air */
+    bmp585_request_read_forced();
+
+    HAL_SuspendTick();
+    if (bmp_data_ready_flag == false)
+    {
+		HAL_PWR_EnterSLEEPMode(0U, PWR_SLEEPENTRY_WFI); //PWR_MAINREGULATOR_ON = 0
+    }
+    bmp_data_ready_flag = false;
+    HAL_ResumeTick();
+
+    bmp585_read_forced(&temp_c, &press_pa);
+    // Hypsometric formula (temperature-compensated): h = (T + 273.15) / L * ((P0 / P)^(R*L/g) - 1)
+    const float L = 0.0065f;          // ISA temperature lapse rate [K/m]
+    const float exp_factor = 0.190263f; // (R * L) / g for dry air
     float altitude_m = ((temp_c + 273.15f) / L) * (powf(AIR_PRESS_AT_SEA_LEVEL / press_pa, exp_factor) - 1.0f);
     float altitude_f = altitude_m * 3.281;
     float temp_f = (temp_c * ((9.0/5.0))) + 32;
@@ -139,21 +164,13 @@ int main(void)
     end_screen_update();
     
     uint32_t tickstart = HAL_GetTick();
-    while ((HAL_GetTick() - tickstart) < 10000)
+    while ((HAL_GetTick() - tickstart) < 1000)
     {
-    	if(HAL_GPIO_ReadPin(button_GPIO_Port, button_Pin) == GPIO_PIN_SET)
-    	{
-    		debounce = false;
-    	}
-    	if(HAL_GPIO_ReadPin(button_GPIO_Port, button_Pin) == GPIO_PIN_RESET && debounce == false)
-    	{
-    		reset_max_min();
-    		debounce = true;
-    	}
     	HAL_Delay(5);
-    	}
+    }
       
   }
+  
 
   /* USER CODE END 3 */
 }
@@ -300,12 +317,35 @@ static void MX_GPIO_Init(void)
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
   HAL_GPIO_Init(EPD_CS_GPIO_Port, &GPIO_InitStruct);
 
+  /*Configure GPIO pin : BMP585_INT_Pin */
+  GPIO_InitStruct.Pin = BMP585_INT_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_IT_RISING;
+  GPIO_InitStruct.Pull = GPIO_PULLDOWN;
+  HAL_GPIO_Init(BMP585_INT_GPIO_Port, &GPIO_InitStruct);
+
+  /* EXTI interrupt init*/
+  HAL_NVIC_SetPriority(EXTI4_15_IRQn, 0, 0);
+  HAL_NVIC_EnableIRQ(EXTI4_15_IRQn);
+
   /* USER CODE BEGIN MX_GPIO_Init_2 */
 
   /* USER CODE END MX_GPIO_Init_2 */
 }
 
 /* USER CODE BEGIN 4 */
+
+void HAL_GPIO_EXTI_Rising_Callback(uint16_t GPIO_Pin)
+{
+uint8_t int_status;
+  if(GPIO_Pin == BMP585_INT_Pin) {
+    read_int(&int_status);
+    if (int_status == 0x01)
+    {
+    	bmp_data_ready_flag = true;
+    }
+  }
+  return;
+}
 
 /* USER CODE END 4 */
 

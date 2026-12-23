@@ -71,6 +71,9 @@ void Error_Handler(void);
 #define EPD_DC_GPIO_Port GPIOB
 #define EPD_CS_Pin GPIO_PIN_5
 #define EPD_CS_GPIO_Port GPIOB
+#define BMP585_INT_Pin GPIO_PIN_8
+#define BMP585_INT_GPIO_Port GPIOB
+#define BMP585_INT_EXTI_IRQn EXTI4_15_IRQn
 
 /* USER CODE BEGIN Private defines */
 

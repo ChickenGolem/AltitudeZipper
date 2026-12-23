@@ -20,7 +20,7 @@ Created by Isaac Rounds
 
 /* ---- Public Function Declerations ---- */
 
-void initialize_screen(SPI_HandleTypeDef *spi_handle);
+void initialize_screen(SPI_HandleTypeDef *spi_handle, int16_t temp, int32_t alt);
 void update_altitude(int32_t current_alt);
 void update_max_alt(int32_t max_alt);
 void update_temp(int16_t current_temp);

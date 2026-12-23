@@ -195,7 +195,7 @@ ePaperDisplay_t epd;
 void write_over_value(struct write_data data, bool refresh, uint8_t max_num_digits);
 /* ---- Public Function Definitions ---- */
 
-void initialize_screen(SPI_HandleTypeDef *spi_handle)
+void initialize_screen(SPI_HandleTypeDef *spi_handle, int16_t temp, int32_t alt)
 {
 	epd.spi = spi_handle;
 
@@ -223,11 +223,11 @@ void initialize_screen(SPI_HandleTypeDef *spi_handle)
 	powerOffCOG(&epd);
 
 	start_screen_update();
-	write_high_temp(0, true);
-	write_low_temp(0, true);
-	write_sub_alt(0, true);
-	write_main_alt(0, true);
-	write_main_temp(0, true);
+	write_main_temp(temp, true);
+	write_low_temp(temp, true);
+	write_sub_alt(alt, true);
+	write_main_alt(alt, true);
+	write_main_temp(temp, true);
 	end_screen_update();
 }
 

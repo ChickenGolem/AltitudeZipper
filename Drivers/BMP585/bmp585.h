@@ -22,7 +22,9 @@ extern "C" {
 
 /* ---- Public Function Declarations ---- */
 bool bmp585_spi_init(SPI_HandleTypeDef *hspi, GPIO_TypeDef *cs_port, uint16_t cs_pin);
-bool bmp585_read_forced(float *temp_c, float *press_pa, uint32_t timeout_ms);
+bool bmp585_request_read_forced(); //currently takes 10ms
+bool bmp585_read_forced(float *temp_c, float *press_pa);
+bool read_int(uint8_t *int_status);
 
 #ifdef __cplusplus
 }

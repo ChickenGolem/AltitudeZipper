@@ -27,7 +27,7 @@ Created by Isaac Rounds
 #define BMP585_OSR_TP_1X        0x40U
 
 /* Example: deep_dis=0, odr=1 Hz (0x1C << 2 = 0x70), pwr_mode=normal (0x01) */ //NOTE double check deep_dis value.
-#define BMP585_ODR_1HZ_NORMAL  0x71U
+#define BMP585_ODR_1HZ_NORMAL  0x70U
 
 #define BMP585_OSR_press_4x_temp_1x 0x50U
 
@@ -37,9 +37,12 @@ Created by Isaac Rounds
 #define BMP585_PWR_MODE_MASK     0x03U
 #define BMP585_PWR_MODE_FORCED   0x02U
 #define BMP585_INT_DRDY_DATA_REG 0x01U
-#define BMP585_REG_INT_CONFIG 0x15U
+#define BMP585_REG_INT_CONFIG 0x14U
+#define BMP585_REG_INT_SOURCE 0x15U
+
 #define BMP585_INT_DRDY_DATA_EN 0x01U
- 
+#define BMP585_INT_CONFIG 0x0E
+
 typedef struct 
 {
     SPI_HandleTypeDef *hspi;
@@ -107,20 +110,36 @@ bool bmp585_spi_init(SPI_HandleTypeDef *hspi, GPIO_TypeDef* cs_port, uint16_t cs
         return false;
     }
 
-    // enable data read ready (drdy)
-    if (_bmp585_write_reg(BMP585_REG_INT_CONFIG, BMP585_INT_DRDY_DATA_EN) != HAL_OK) {
+    if (_bmp585_write_reg(BMP585_REG_INT_CONFIG, 0b1011) != HAL_OK) {
     	return false;
     }
+
+    // enable data read ready (drdy)
+    if (_bmp585_write_reg(BMP585_REG_INT_SOURCE, BMP585_INT_DRDY_DATA_EN) != HAL_OK) {
+    	return false;
+    }
+
+    uint8_t int_config;
+    if (bmp585_read_regs(BMP585_REG_INT_CONFIG, 1U, &int_config) != HAL_OK) {
+        return false;
+    }
+
+    uint8_t int_en;
+        if (bmp585_read_regs(BMP585_REG_INT_SOURCE, 1U, &int_en) != HAL_OK) {
+            return false;
+        }
+
+    uint8_t int_status;
+    if (bmp585_read_regs(BMP585_REG_INT_STATUS, 1U, &int_status) != HAL_OK) {
+            return false;
+        }
+
 
     return true;
 }
 
-bool bmp585_read_forced(float *temp_c, float *press_pa, uint32_t timeout_ms)
+bool bmp585_request_read_forced()
 {
-    if ((temp_c == NULL) || (press_pa == NULL)) {
-        return false;
-    }
-
     uint8_t int_config;
     if (bmp585_read_regs(0x15, 1U, &int_config) != HAL_OK) {
         return false;
@@ -138,7 +157,7 @@ bool bmp585_read_forced(float *temp_c, float *press_pa, uint32_t timeout_ms)
         return false;
     }
 
-    HAL_Delay(3U);
+    HAL_Delay(3U); // T_standby is 2.5
 
     // transition to forced mode
     uint8_t forced_cfg = (uint8_t)((odr_cfg & ~BMP585_PWR_MODE_MASK) | BMP585_PWR_MODE_FORCED);
@@ -146,23 +165,16 @@ bool bmp585_read_forced(float *temp_c, float *press_pa, uint32_t timeout_ms)
         return false;
     }
 
-    // wait for data ready
-    uint32_t start_tick = HAL_GetTick();
-    uint8_t int_status = 0U;
-    do {
-        if (bmp585_read_regs(BMP585_REG_INT_STATUS, 1U, &int_status) != HAL_OK) {
-            return false;
-        }
-        if ((int_status & BMP585_INT_DRDY_DATA_REG) != 0U) {
-            break;
-        }
-        if ((HAL_GetTick() - start_tick) >= timeout_ms) {
-            return false;
-        }
-        HAL_Delay(1U);
-    } while (true);
+    return true;
+}
 
-    /* 4. Burst-read TEMP_DATA_XLSB..PRESS_DATA_MSB (0x1D..0x22) in one SPI frame */
+bool bmp585_read_forced(float *temp_c, float *press_pa)
+{
+    if ((temp_c == NULL) || (press_pa == NULL)) {
+        return false;
+    }
+
+    // read temp and press
     uint8_t buf[6] = { 0 };
     if (bmp585_read_regs(BMP585_REG_TEMP_XLSB, 6U, buf) != HAL_OK) {
         return false;
@@ -179,6 +191,18 @@ bool bmp585_read_forced(float *temp_c, float *press_pa, uint32_t timeout_ms)
 
     // set output data rate, should allow return to deep standby
     if (_bmp585_write_reg(BMP585_REG_ODR_CONFIG, BMP585_ODR_1HZ_NORMAL) != HAL_OK) {
+        return false;
+    }
+    return true;
+}
+
+bool read_int(uint8_t *int_status)
+{
+    if (int_status == NULL) {
+        return false;
+    }
+
+    if (bmp585_read_regs(BMP585_REG_INT_STATUS, 1U, int_status) != HAL_OK) {
         return false;
     }
 
