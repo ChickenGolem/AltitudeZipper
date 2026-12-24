@@ -64,8 +64,6 @@ void Error_Handler(void);
 #define RB_TK_MSMENT_EXTI_IRQn EXTI0_1_IRQn
 #define POT_IN_Pin GPIO_PIN_1
 #define POT_IN_GPIO_Port GPIOA
-#define LB_UN_SW_Pin GPIO_PIN_2
-#define LB_UN_SW_GPIO_Port GPIOA
 #define V_ctrl_Pin GPIO_PIN_3
 #define V_ctrl_GPIO_Port GPIOA
 #define TH_LED_Pin GPIO_PIN_4
@@ -74,6 +72,9 @@ void Error_Handler(void);
 #define EPD_RST_GPIO_Port GPIOB
 #define EPD_BUSY_Pin GPIO_PIN_8
 #define EPD_BUSY_GPIO_Port GPIOA
+#define RST_MAX_MIN_Pin GPIO_PIN_9
+#define RST_MAX_MIN_GPIO_Port GPIOA
+#define RST_MAX_MIN_EXTI_IRQn EXTI4_15_IRQn
 #define BMP_nCS_Pin GPIO_PIN_10
 #define BMP_nCS_GPIO_Port GPIOA
 #define EPD_DC_Pin GPIO_PIN_4

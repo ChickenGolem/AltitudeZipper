@@ -243,7 +243,6 @@ void reset_max_min()
 	write_high_temp(screen_state.temperature, true);
 	write_low_temp(screen_state.temperature, true);
 	write_sub_alt(screen_state.altitude, true);
-	end_screen_update();
 }
 
 void seal()

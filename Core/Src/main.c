@@ -62,6 +62,7 @@ static void MX_ADC1_Init(void);
 /* USER CODE BEGIN PFP */
 
 bool bmp_data_ready_flag = false;
+bool reset_max_min_flag = false;
 
 /* USER CODE END PFP */
 
@@ -186,6 +187,11 @@ int main(void)
     
     write_main_alt(altitude_f, false);
     write_main_temp(temp_f,false);
+    if (reset_max_min_flag)
+    {
+        reset_max_min();
+        reset_max_min_flag = false;
+    }
     end_screen_update();
     
     //enters stop 2 mode with RTC wakeup timer
@@ -420,15 +426,9 @@ static void MX_GPIO_Init(void)
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   HAL_GPIO_Init(button_GPIO_Port, &GPIO_InitStruct);
 
-  /*Configure GPIO pin : RB_TK_MSMENT_Pin */
-  GPIO_InitStruct.Pin = RB_TK_MSMENT_Pin;
+  /*Configure GPIO pins : RB_TK_MSMENT_Pin RST_MAX_MIN_Pin */
+  GPIO_InitStruct.Pin = RB_TK_MSMENT_Pin|RST_MAX_MIN_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_IT_RISING;
-  GPIO_InitStruct.Pull = GPIO_NOPULL;
-  HAL_GPIO_Init(RB_TK_MSMENT_GPIO_Port, &GPIO_InitStruct);
-
-  /*Configure GPIO pins : LB_UN_SW_Pin EPD_BUSY_Pin */
-  GPIO_InitStruct.Pin = LB_UN_SW_Pin|EPD_BUSY_Pin;
-  GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
 
@@ -452,6 +452,12 @@ static void MX_GPIO_Init(void)
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
   HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
+
+  /*Configure GPIO pin : EPD_BUSY_Pin */
+  GPIO_InitStruct.Pin = EPD_BUSY_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  HAL_GPIO_Init(EPD_BUSY_GPIO_Port, &GPIO_InitStruct);
 
   /*Configure GPIO pin : BMP_nCS_Pin */
   GPIO_InitStruct.Pin = BMP_nCS_Pin;
@@ -497,6 +503,11 @@ uint8_t int_status;
     	bmp_data_ready_flag = true;
     }
   }
+  
+  else if(GPIO_Pin == RST_MAX_MIN_Pin) {
+    reset_max_min_flag = true;
+  }
+  
   return;
 }
 
