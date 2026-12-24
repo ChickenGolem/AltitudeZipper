@@ -59,8 +59,17 @@ void Error_Handler(void);
 /* Private defines -----------------------------------------------------------*/
 #define button_Pin GPIO_PIN_13
 #define button_GPIO_Port GPIOC
+#define RB_TK_MSMENT_Pin GPIO_PIN_0
+#define RB_TK_MSMENT_GPIO_Port GPIOA
+#define RB_TK_MSMENT_EXTI_IRQn EXTI0_1_IRQn
+#define POT_IN_Pin GPIO_PIN_1
+#define POT_IN_GPIO_Port GPIOA
+#define LB_UN_SW_Pin GPIO_PIN_2
+#define LB_UN_SW_GPIO_Port GPIOA
 #define V_ctrl_Pin GPIO_PIN_3
 #define V_ctrl_GPIO_Port GPIOA
+#define TH_LED_Pin GPIO_PIN_4
+#define TH_LED_GPIO_Port GPIOA
 #define EPD_RST_Pin GPIO_PIN_10
 #define EPD_RST_GPIO_Port GPIOB
 #define EPD_BUSY_Pin GPIO_PIN_8

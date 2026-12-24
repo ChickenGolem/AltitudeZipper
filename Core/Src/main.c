@@ -44,6 +44,7 @@
 /* USER CODE END PM */
 
 /* Private variables ---------------------------------------------------------*/
+ADC_HandleTypeDef hadc1;
 
 RTC_HandleTypeDef hrtc;
 
@@ -57,6 +58,7 @@ void SystemClock_Config(void);
 static void MX_GPIO_Init(void);
 static void MX_SPI1_Init(void);
 static void MX_RTC_Init(void);
+static void MX_ADC1_Init(void);
 /* USER CODE BEGIN PFP */
 
 bool bmp_data_ready_flag = false;
@@ -99,20 +101,26 @@ int main(void)
   MX_GPIO_Init();
   MX_SPI1_Init();
   MX_RTC_Init();
+  MX_ADC1_Init();
   /* USER CODE BEGIN 2 */
-
+  HAL_GPIO_WritePin(TH_LED_GPIO_Port, TH_LED_Pin, GPIO_PIN_SET);
   float temp_c, press_pa;
   if (bmp585_spi_init(&hspi1, BMP_nCS_GPIO_Port, BMP_nCS_Pin) == true)
   {
+	 bmp_data_ready_flag = false;
     bmp585_request_read_forced();
-
+    HAL_GPIO_WritePin(TH_LED_GPIO_Port, TH_LED_Pin, GPIO_PIN_RESET);
     HAL_SuspendTick();
     if (bmp_data_ready_flag == false)
     {
 		HAL_PWR_EnterSLEEPMode(PWR_LOWPOWERREGULATOR_ON, PWR_SLEEPENTRY_WFI); 
     }
-    bmp_data_ready_flag = false;
     HAL_ResumeTick();
+    HAL_GPIO_WritePin(TH_LED_GPIO_Port, TH_LED_Pin, GPIO_PIN_SET);
+    while(bmp_data_ready_flag == false)
+        {
+        	HAL_Delay(1);
+        }
 
     bmp585_read_forced(&temp_c, &press_pa);
 
@@ -144,7 +152,7 @@ int main(void)
 
     
     bmp585_request_read_forced();
-
+    HAL_GPIO_WritePin(TH_LED_GPIO_Port, TH_LED_Pin, GPIO_PIN_RESET);
     HAL_SuspendTick();
     if (bmp_data_ready_flag == false)
     {
@@ -152,12 +160,26 @@ int main(void)
     }
     bmp_data_ready_flag = false;
     HAL_ResumeTick();
+    HAL_GPIO_WritePin(TH_LED_GPIO_Port, TH_LED_Pin, GPIO_PIN_SET);
 
     bmp585_read_forced(&temp_c, &press_pa);
+
+    uint32_t raw;
+    if (HAL_ADC_Start(&hadc1) == HAL_OK) {
+        if (HAL_ADC_PollForConversion(&hadc1, 100) == HAL_OK) {
+            raw = HAL_ADC_GetValue(&hadc1);
+        }
+        HAL_ADC_Stop(&hadc1);
+    }
+    // low = 28.9 inHg - high = 31 inHg
+    float air_press_at_sea_level_inhg = ((raw / 4095.0f) * 2.1f) + 28.9f;
+    float air_press_at_sea_level_pa = air_press_at_sea_level_inhg * 3386.39f; // convert inHg to Pa
+
+
     // Hypsometric formula (temperature-compensated): h = (T + 273.15) / L * ((P0 / P)^(R*L/g) - 1)
     const float L = 0.0065f;          // ISA temperature lapse rate [K/m]
     const float exp_factor = 0.190263f; // (R * L) / g for dry air
-    float altitude_m = ((temp_c + 273.15f) / L) * (powf(AIR_PRESS_AT_SEA_LEVEL / press_pa, exp_factor) - 1.0f);
+    float altitude_m = ((temp_c + 273.15f) / L) * (powf(air_press_at_sea_level_pa / press_pa, exp_factor) - 1.0f);
     float altitude_f = altitude_m * 3.281;
     float temp_f = (temp_c * ((9.0/5.0))) + 32;
     start_screen_update();
@@ -166,14 +188,15 @@ int main(void)
     write_main_temp(temp_f,false);
     end_screen_update();
     
+    //enters stop 2 mode with RTC wakeup timer
+    HAL_GPIO_WritePin(TH_LED_GPIO_Port, TH_LED_Pin, GPIO_PIN_RESET);
     HAL_SuspendTick();
-    HAL_RTCEx_SetWakeUpTimer_IT(&hrtc, 2000, RTC_WAKEUPCLOCK_RTCCLK_DIV16, 0);
-
+    HAL_RTCEx_SetWakeUpTimer_IT(&hrtc, 10000, RTC_WAKEUPCLOCK_RTCCLK_DIV16, 0); //aprox 32khz timer
     HAL_PWREx_EnterSTOP2Mode(PWR_STOPENTRY_WFI);
-
     HAL_RTCEx_DeactivateWakeUpTimer(&hrtc);
     SystemClock_Config(); /* Re-enable PLL/MSI system clocks after Stop 2 exit */
     HAL_ResumeTick();
+    HAL_GPIO_WritePin(TH_LED_GPIO_Port, TH_LED_Pin, GPIO_PIN_SET);
     
   }
   
@@ -219,6 +242,65 @@ void SystemClock_Config(void)
   {
     Error_Handler();
   }
+}
+
+/**
+  * @brief ADC1 Initialization Function
+  * @param None
+  * @retval None
+  */
+static void MX_ADC1_Init(void)
+{
+
+  /* USER CODE BEGIN ADC1_Init 0 */
+
+  /* USER CODE END ADC1_Init 0 */
+
+  ADC_ChannelConfTypeDef sConfig = {0};
+
+  /* USER CODE BEGIN ADC1_Init 1 */
+
+  /* USER CODE END ADC1_Init 1 */
+
+  /** Configure the global features of the ADC (Clock, Resolution, Data Alignment and number of conversion)
+  */
+  hadc1.Instance = ADC1;
+  hadc1.Init.ClockPrescaler = ADC_CLOCK_SYNC_PCLK_DIV1;
+  hadc1.Init.Resolution = ADC_RESOLUTION_12B;
+  hadc1.Init.DataAlign = ADC_DATAALIGN_RIGHT;
+  hadc1.Init.ScanConvMode = ADC_SCAN_DISABLE;
+  hadc1.Init.EOCSelection = ADC_EOC_SINGLE_CONV;
+  hadc1.Init.LowPowerAutoWait = DISABLE;
+  hadc1.Init.LowPowerAutoPowerOff = DISABLE;
+  hadc1.Init.ContinuousConvMode = DISABLE;
+  hadc1.Init.NbrOfConversion = 1;
+  hadc1.Init.DiscontinuousConvMode = DISABLE;
+  hadc1.Init.ExternalTrigConv = ADC_SOFTWARE_START;
+  hadc1.Init.ExternalTrigConvEdge = ADC_EXTERNALTRIGCONVEDGE_NONE;
+  hadc1.Init.DMAContinuousRequests = DISABLE;
+  hadc1.Init.Overrun = ADC_OVR_DATA_PRESERVED;
+  hadc1.Init.SamplingTimeCommon1 = ADC_SAMPLETIME_1CYCLE_5;
+  hadc1.Init.SamplingTimeCommon2 = ADC_SAMPLETIME_1CYCLE_5;
+  hadc1.Init.OversamplingMode = DISABLE;
+  hadc1.Init.TriggerFrequencyMode = ADC_TRIGGER_FREQ_HIGH;
+  if (HAL_ADC_Init(&hadc1) != HAL_OK)
+  {
+    Error_Handler();
+  }
+
+  /** Configure Regular Channel
+  */
+  sConfig.Channel = ADC_CHANNEL_5;
+  sConfig.Rank = ADC_REGULAR_RANK_1;
+  sConfig.SamplingTime = ADC_SAMPLINGTIME_COMMON_1;
+  if (HAL_ADC_ConfigChannel(&hadc1, &sConfig) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  /* USER CODE BEGIN ADC1_Init 2 */
+
+  /* USER CODE END ADC1_Init 2 */
+
 }
 
 /**
@@ -327,6 +409,9 @@ static void MX_GPIO_Init(void)
   HAL_GPIO_WritePin(GPIOA, V_ctrl_Pin|BMP_nCS_Pin, GPIO_PIN_SET);
 
   /*Configure GPIO pin Output Level */
+  HAL_GPIO_WritePin(TH_LED_GPIO_Port, TH_LED_Pin, GPIO_PIN_RESET);
+
+  /*Configure GPIO pin Output Level */
   HAL_GPIO_WritePin(GPIOB, EPD_RST_Pin|EPD_DC_Pin|EPD_CS_Pin, GPIO_PIN_RESET);
 
   /*Configure GPIO pin : button_Pin */
@@ -335,6 +420,18 @@ static void MX_GPIO_Init(void)
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   HAL_GPIO_Init(button_GPIO_Port, &GPIO_InitStruct);
 
+  /*Configure GPIO pin : RB_TK_MSMENT_Pin */
+  GPIO_InitStruct.Pin = RB_TK_MSMENT_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_IT_RISING;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  HAL_GPIO_Init(RB_TK_MSMENT_GPIO_Port, &GPIO_InitStruct);
+
+  /*Configure GPIO pins : LB_UN_SW_Pin EPD_BUSY_Pin */
+  GPIO_InitStruct.Pin = LB_UN_SW_Pin|EPD_BUSY_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
+
   /*Configure GPIO pin : V_ctrl_Pin */
   GPIO_InitStruct.Pin = V_ctrl_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
@@ -342,18 +439,19 @@ static void MX_GPIO_Init(void)
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
   HAL_GPIO_Init(V_ctrl_GPIO_Port, &GPIO_InitStruct);
 
+  /*Configure GPIO pin : TH_LED_Pin */
+  GPIO_InitStruct.Pin = TH_LED_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+  GPIO_InitStruct.Pull = GPIO_PULLDOWN;
+  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+  HAL_GPIO_Init(TH_LED_GPIO_Port, &GPIO_InitStruct);
+
   /*Configure GPIO pins : EPD_RST_Pin EPD_DC_Pin */
   GPIO_InitStruct.Pin = EPD_RST_Pin|EPD_DC_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
   HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
-
-  /*Configure GPIO pin : EPD_BUSY_Pin */
-  GPIO_InitStruct.Pin = EPD_BUSY_Pin;
-  GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
-  GPIO_InitStruct.Pull = GPIO_NOPULL;
-  HAL_GPIO_Init(EPD_BUSY_GPIO_Port, &GPIO_InitStruct);
 
   /*Configure GPIO pin : BMP_nCS_Pin */
   GPIO_InitStruct.Pin = BMP_nCS_Pin;
@@ -376,6 +474,9 @@ static void MX_GPIO_Init(void)
   HAL_GPIO_Init(BMP585_INT_GPIO_Port, &GPIO_InitStruct);
 
   /* EXTI interrupt init*/
+  HAL_NVIC_SetPriority(EXTI0_1_IRQn, 0, 0);
+  HAL_NVIC_EnableIRQ(EXTI0_1_IRQn);
+
   HAL_NVIC_SetPriority(EXTI4_15_IRQn, 0, 0);
   HAL_NVIC_EnableIRQ(EXTI4_15_IRQn);
 
