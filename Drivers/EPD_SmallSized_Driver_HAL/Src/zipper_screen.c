@@ -239,7 +239,6 @@ void global_update(){ //this should be changed to 'redraw' the screen from the w
 
 void reset_max_min()
 {
-	start_screen_update();
 	write_high_temp(screen_state.temperature, true);
 	write_low_temp(screen_state.temperature, true);
 	write_sub_alt(screen_state.altitude, true);

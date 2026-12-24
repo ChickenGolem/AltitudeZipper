@@ -88,7 +88,7 @@ int main(void)
   HAL_Init();
 
   /* USER CODE BEGIN Init */
-  HAL_GPIO_WritePin(GPIOA, V_ctrl_Pin|BMP_nCS_Pin, GPIO_PIN_SET);
+  HAL_GPIO_WritePin(GPIOA, BMP_nCS_Pin, GPIO_PIN_SET);
   /* USER CODE END Init */
 
   /* Configure the system clock */
@@ -126,13 +126,26 @@ int main(void)
     bmp585_read_forced(&temp_c, &press_pa);
 
   }
+    uint32_t raw;
+    if (HAL_ADC_Start(&hadc1) == HAL_OK) {
+        if (HAL_ADC_PollForConversion(&hadc1, 100) == HAL_OK) {
+            raw = HAL_ADC_GetValue(&hadc1);
+        }
+        HAL_ADC_Stop(&hadc1);
+    }
+    // low = 28.9 inHg - high = 31 inHg
+    float air_press_at_sea_level_inhg = ((raw / 4095.0f) * 2.1f) + 28.9f;
+    float air_press_at_sea_level_pa = air_press_at_sea_level_inhg * 3386.39f; // convert inHg to Pa
+
   const float L = 0.0065f;          /* ISA temperature lapse rate [K/m] */
     const float exp_factor = 0.190263f; /* (R * L) / g for dry air */
-    float altitude_m = ((temp_c + 273.15f) / L) * (powf(AIR_PRESS_AT_SEA_LEVEL / press_pa, exp_factor) - 1.0f);
+    float altitude_m = ((temp_c + 273.15f) / L) * (powf(air_press_at_sea_level_pa / press_pa, exp_factor) - 1.0f);
     int32_t altitude_f = altitude_m * 3.281;
     int16_t temp_f = (temp_c * ((9.0/5.0))) + 32;
 
+  HAL_GPIO_WritePin(GPIOA, V_ctrl_Pin, GPIO_PIN_SET);
   initialize_screen(&hspi1, temp_f, altitude_f);
+  HAL_GPIO_WritePin(GPIOA, V_ctrl_Pin, GPIO_PIN_RESET);
 
 
 
@@ -183,6 +196,7 @@ int main(void)
     float altitude_m = ((temp_c + 273.15f) / L) * (powf(air_press_at_sea_level_pa / press_pa, exp_factor) - 1.0f);
     float altitude_f = altitude_m * 3.281;
     float temp_f = (temp_c * ((9.0/5.0))) + 32;
+    HAL_GPIO_WritePin(GPIOA, V_ctrl_Pin, GPIO_PIN_SET);
     start_screen_update();
     
     write_main_alt(altitude_f, false);
@@ -193,6 +207,7 @@ int main(void)
         reset_max_min_flag = false;
     }
     end_screen_update();
+    HAL_GPIO_WritePin(GPIOA, V_ctrl_Pin, GPIO_PIN_RESET);
     
     //enters stop 2 mode with RTC wakeup timer
     HAL_GPIO_WritePin(TH_LED_GPIO_Port, TH_LED_Pin, GPIO_PIN_RESET);
